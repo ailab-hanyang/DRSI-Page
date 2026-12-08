@@ -45,7 +45,7 @@
 </section>
 
 <section class="wrap" id="video">
-  <h2>DRSI in one minute</h2>
+  <h2>DRSI Demo Video</h2>
   <p class="lead">Three navtest scenes, step by step: full vocabulary, GRC retrieval, DRC retrieval, scoring of the
      retrieved candidates, top-1 selection, and the selected plan driven for 4 seconds.</p>
   <video class="demo-video" controls muted playsinline preload="metadata" poster="static/img/drsi_demo_poster.jpg">
@@ -159,7 +159,7 @@
   <h2>Results</h2>
 
   <h3>Where the latency goes</h3>
-  <p class="lead">Each component is added on top of the previous row; the right column is the navtest EPDMS. Single RTX 4090, batch size 1, 16,384 candidates.</p>
+  <p class="lead">Each component is added on top of the previous row; the right column is the navtest EPDMS.</p>
   <div class="bars" id="bars">
     <div class="bar" data-ms="163.4"><span class="name">Baseline (Hydra-MDP++)</span><span class="track"><i></i></span><span class="val">163.4 ms</span><span class="q">86.9</span></div>
     <div class="bar" data-ms="93.2"><span class="name">+ Offline Candidate Indexing</span><span class="track"><i></i></span><span class="val">93.2 ms</span><span class="q">86.9</span></div>
@@ -184,7 +184,6 @@
       </tbody>
     </table>
   </div>
-  <p class="caption">V2-99 backbone. Baseline is our reproduced Hydra-MDP++ in the current-image-only setting.</p>
 
   <div class="table-scroll">
     <table>
@@ -216,13 +215,6 @@ url={https://openreview.net/forum?id=G78WOdoS5c}
 </section>
 
 </main>
-
-<footer class="wrap">
-  <p>This research was supported by the National Research Foundation of Korea (NRF) funded by the Korean Government
-     Ministry of Science and ICT (MSIT) under grant No. RS-2024-00421129.</p>
-  <p>Scene imagery and maps are from nuPlan / OpenScene through the NAVSIM benchmark and remain subject to their
-     original terms.</p>
-</footer>
 
 <script src="static/js/vocab_data.js"></script>
 <script src="static/js/scr.js"></script>
