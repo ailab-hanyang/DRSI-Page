@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DRSI: Retrieve-then-Rerank Inference for Vocabulary-Based End-to-End Driving</title>
+  <meta name="description" content="DRSI recasts vocabulary-based end-to-end driving as retrieve-then-rerank: offline candidate indexing and scene-aware candidate retrieval give a 6.8x speedup on NAVSIM v2. NeurIPS 2026.">
+  <meta property="og:title" content="Retrieve-then-Rerank Inference for Vocabulary-Based End-to-End Driving">
+  <meta property="og:description" content="Decoupled Retrieval-Style Inference (DRSI), NeurIPS 2026.">
+  <meta property="og:image" content="static/img/fig_architecture.png">
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <img class="lab-logo" src="static/img/ailab_logo.png" width="220" alt="AI LAB, Automotive Intelligence Lab, Hanyang University">
+    <p class="venue">NeurIPS 2026 &middot; Poster</p>
+    <h1>Retrieve-then-Rerank Inference for Vocabulary-Based End-to-End Driving</h1>
+    <p class="authors">
+      <span>Hyunjun Kim<sup>*</sup></span>
+      <span>Donggue Kim<sup>*</sup></span>
+      <span>Kichun Jo<sup>&dagger;</sup></span>
+    </p>
+    <p class="affil">Department of Automotive Engineering, Hanyang University</p>
+    <p class="notes"><sup>*</sup> Equal contribution &nbsp; <sup>&dagger;</sup> Corresponding author</p>
+    <nav class="links" aria-label="Resources">
+      <a class="btn" id="link-paper" href="https://openreview.net/forum?id=G78WOdoS5c">Paper</a>
+      <a class="btn" href="https://github.com/ailab-hanyang/DRSI">Code</a>
+      <a class="btn" id="link-weights" href="https://huggingface.co/e2e-anon-2026/drsi">Weights</a>
+      <a class="btn ghost" href="#bibtex">BibTeX</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="wrap">
+  <div class="stats">
+    <div><b>6.8&times;</b><span>faster inference<br>163.4 ms &rarr; 23.9 ms</span></div>
+    <div><b>86.1</b><span>EPDMS on<br>NAVSIM v2 navtest</span></div>
+    <div><b>+2.6</b><span>EPDMS on navhard<br>37.6 &rarr; 40.2</span></div>
+    <div><b>0</b><span>added trajectory proposals,<br>same image backbone</span></div>
+  </div>
+</section>
+
+<section class="wrap" id="video">
+  <h2>DRSI in one minute</h2>
+  <p class="lead">Three navtest scenes, step by step: full vocabulary, GRC retrieval, DRC retrieval, scoring of the
+     retrieved candidates, top-1 selection, and the selected plan driven for 4 seconds.</p>
+  <video class="demo-video" controls muted playsinline preload="metadata" poster="static/img/drsi_demo_poster.jpg">
+    <source src="static/video/drsi_demo.mp4" type="video/mp4">
+  </video>
+</section>
+
+<section class="wrap" id="abstract">
+  <h2>Abstract</h2>
+  <p>
+    Vocabulary-based end-to-end driving selects a future trajectory from a fixed candidate set, enabling explicit
+    comparison among multiple plausible plans. However, existing planners typically process the scene-invariant
+    trajectory vocabulary and the scene-dependent driving context together in a single online forward pass. This
+    repeatedly recomputes reusable candidate-side representations and applies expensive scene-conditioned evaluation
+    to the full vocabulary. We revisit vocabulary-based planning as a retrieve-then-rerank problem, where the
+    trajectory vocabulary is a static candidate collection, lightweight scene cues form a retrieval query, and the
+    scene-conditioned evaluator acts as a reranker. Based on this view, we propose
+    <strong>Decoupled Retrieval-Style Inference (DRSI)</strong>, centered on two modules:
+    <strong>Offline Candidate Indexing (OCI)</strong> and <strong>Scene-aware Candidate Retrieval (SCR)</strong>.
+    OCI caches scene-invariant trajectory embeddings offline, while SCR retrieves a compact set of route-consistent
+    and dynamically reachable candidates online. The scene-conditioned evaluator is then applied only to this
+    retrieved subset for fine-grained reranking. Experiments on NAVSIM show that DRSI substantially improves the
+    latency&ndash;quality trade-off without adding trajectory proposals or increasing evaluator complexity.
+  </p>
+</section>
+
+<section class="wrap" id="demo">
+  <h2>Retrieval, live on the real vocabulary</h2>
+  <p class="lead">
+    All 16,384 trajectories of the vocabulary are drawn below. Pick a driving command and an ego speed: the two
+    retrieval filters run in your browser with the same rule as the released code, and only the remaining
+    candidates would reach the scene-conditioned evaluator.
+  </p>
+
+  <div class="demo">
+    <div class="stage">
+      <canvas id="scr-canvas" width="900" height="720" role="img"
+              aria-label="Top-down view of the trajectory vocabulary and the candidates kept by retrieval"></canvas>
+      <div class="stage-label" id="stage-label"></div>
+      <noscript><p>This demo needs JavaScript.</p></noscript>
+    </div>
+
+    <div class="panel">
+      <ol class="steps" id="steps">
+        <li data-step="0"><button type="button"><i></i><b>Full vocabulary</b><span id="n-full">16,384</span></button></li>
+        <li data-step="1"><button type="button"><i></i><b>GRC &middot; route</b><span id="n-grc">&ndash;</span></button></li>
+        <li data-step="2"><button type="button"><i></i><b>DRC &middot; reachability</b><span id="n-drc">&ndash;</span></button></li>
+      </ol>
+
+      <div class="control">
+        <span class="control-label" id="cmd-label">Driving command</span>
+        <div class="seg" role="group" aria-labelledby="cmd-label">
+          <button type="button" data-cmd="left">Left</button>
+          <button type="button" data-cmd="straight">Straight</button>
+          <button type="button" data-cmd="right" class="on">Right</button>
+        </div>
+      </div>
+
+      <div class="control">
+        <label class="control-label" for="speed">Ego speed <output id="speed-out">1.4 m/s</output></label>
+        <input id="speed" type="range" min="0" max="15" step="0.1" value="1.4">
+      </div>
+
+      <div class="readout">
+        <div class="meter" aria-hidden="true"><span id="meter-grc"></span><span id="meter-drc"></span></div>
+        <p id="readout-text"></p>
+      </div>
+
+      <button type="button" class="btn small" id="play">Pause</button>
+    </div>
+  </div>
+  <p class="caption">
+    GRC is a lookup of the maneuver cluster that matches the navigation command. DRC keeps the candidates whose
+    implied acceleration, measured from the current ego velocity, stays within soft kinematic bounds.
+  </p>
+</section>
+
+<section class="wrap" id="method">
+  <h2>Method</h2>
+  <figure>
+    <img src="static/img/fig_introduction.png" alt="Comparison of vocabulary-based planning paradigms" loading="lazy">
+    <figcaption>Prior work strengthens the vocabulary (b) or the evaluator (c). DRSI reorganizes inference (d).</figcaption>
+  </figure>
+
+  <div class="cards">
+    <article>
+      <h3>Offline Candidate Indexing</h3>
+      <p>The vocabulary does not depend on the scene, so its embeddings are computed once after training and stored
+         with the model. The embedding network is never run online.</p>
+    </article>
+    <article>
+      <h3>Scene-aware Candidate Retrieval</h3>
+      <p>The driving command and the ego velocity form a cheap query. GRC and DRC return a compact, route-consistent
+         and dynamically reachable subset before any image-conditioned computation.</p>
+    </article>
+    <article>
+      <h3>Scene-conditioned reranking</h3>
+      <p>A cross-attention block without candidate-to-candidate attention scores a candidate set of any size. The
+         scoring heads and the aggregation rule of the baseline are kept unchanged.</p>
+    </article>
+  </div>
+
+  <figure>
+    <img src="static/img/fig_architecture.png" alt="Overall framework of DRSI" loading="lazy">
+    <figcaption>Training uses the full vocabulary. At inference the cached embeddings are loaded, SCR retrieves a
+      subset, and the evaluator reranks only that subset.</figcaption>
+  </figure>
+</section>
+
+<section class="wrap" id="results">
+  <h2>Results</h2>
+
+  <h3>Where the latency goes</h3>
+  <p class="lead">Each component is added on top of the previous row; the right column is the navtest EPDMS. Single RTX 4090, batch size 1, 16,384 candidates.</p>
+  <div class="bars" id="bars">
+    <div class="bar" data-ms="163.4"><span class="name">Baseline (Hydra-MDP++)</span><span class="track"><i></i></span><span class="val">163.4 ms</span><span class="q">86.9</span></div>
+    <div class="bar" data-ms="93.2"><span class="name">+ Offline Candidate Indexing</span><span class="track"><i></i></span><span class="val">93.2 ms</span><span class="q">86.9</span></div>
+    <div class="bar" data-ms="34.1"><span class="name">+ Cross-attention block</span><span class="track"><i></i></span><span class="val">34.1 ms</span><span class="q">86.2</span></div>
+    <div class="bar" data-ms="28.2"><span class="name">+ GRC</span><span class="track"><i></i></span><span class="val">28.2 ms</span><span class="q">86.1</span></div>
+    <div class="bar final" data-ms="23.9"><span class="name">+ DRC &nbsp;(full DRSI)</span><span class="track"><i></i></span><span class="val">23.9 ms</span><span class="q">86.1</span></div>
+    <div class="bar-legend"><span>Latency</span><span>EPDMS</span></div>
+  </div>
+
+  <h3>NAVSIM v2</h3>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th rowspan="2">Method</th><th rowspan="2">Vocab.</th><th rowspan="2">Latency (ms) &darr;</th>
+            <th colspan="3">navhard &uarr;</th><th>navtest &uarr;</th></tr>
+        <tr><th>EPDMS-1</th><th>EPDMS-2</th><th>EPDMS</th><th>EPDMS</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Baseline</td><td>16,384</td><td>163.4</td><td>74.1</td><td>48.9</td><td>37.6</td><td><b>86.9</b></td></tr>
+        <tr><td>DRSI (Small)</td><td>8,192</td><td><b>21.3</b></td><td>74.3</td><td>49.0</td><td>38.0</td><td>85.3</td></tr>
+        <tr class="ours"><td>DRSI (Large)</td><td>16,384</td><td>23.9</td><td><b>75.2</b></td><td><b>50.1</b></td><td><b>40.2</b></td><td>86.1</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="caption">V2-99 backbone. Baseline is our reproduced Hydra-MDP++ in the current-image-only setting.</p>
+
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr><th>navtest</th><th>NC</th><th>DAC</th><th>DDC</th><th>TL</th><th>EP</th><th>TTC</th><th>LK</th><th>HC</th><th>EC</th><th>EPDMS</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Hydra-MDP++ (reported)</td><td>98.4</td><td>98.0</td><td>99.4</td><td>99.8</td><td>87.5</td><td>97.7</td><td>95.3</td><td>98.3</td><td>77.4</td><td>85.1</td></tr>
+        <tr><td>Baseline</td><td>98.5</td><td>98.7</td><td>99.6</td><td>99.9</td><td>88.4</td><td>98.2</td><td>97.0</td><td>98.3</td><td>79.4</td><td>86.9</td></tr>
+        <tr class="ours"><td>DRSI (Large)</td><td>98.5</td><td>98.0</td><td>99.6</td><td>99.8</td><td>89.1</td><td>98.1</td><td>96.4</td><td>98.3</td><td>77.5</td><td>86.1</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="wrap" id="bibtex">
+  <h2>BibTeX</h2>
+  <div class="bib">
+    <button type="button" class="btn small" id="copy-bib">Copy</button>
+<pre id="bib-text">@inproceedings{
+kim2026retrievethenrerank,
+title={Retrieve-then-Rerank Inference for Vocabulary-Based End-to-End Driving},
+author={Hyunjun Kim and Donggue Kim and Kichun Jo},
+booktitle={The Fortieth Annual Conference on Neural Information Processing Systems},
+year={2026},
+url={https://openreview.net/forum?id=G78WOdoS5c}
+}</pre>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <p>This research was supported by the National Research Foundation of Korea (NRF) funded by the Korean Government
+     Ministry of Science and ICT (MSIT) under grant No. RS-2024-00421129.</p>
+  <p>Scene imagery and maps are from nuPlan / OpenScene through the NAVSIM benchmark and remain subject to their
+     original terms.</p>
+</footer>
+
+<script src="static/js/vocab_data.js"></script>
+<script src="static/js/scr.js"></script>
+<script src="static/js/app.js"></script>
+</body>
+</html>
